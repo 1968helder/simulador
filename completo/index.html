@@ -144,7 +144,7 @@ form.add .w{grid-column:1/-1}
 .kpi{background:#00000022;border-radius:12px;padding:10px 12px}
 .kpi span{display:block;font-size:12px;opacity:.85}
 .kpi strong{font:700 20px Montserrat,sans-serif;white-space:nowrap}
-.kpi.full{grid-column:1/-1}.kpi.full strong{white-space:normal}
+.kpi.full{grid-column:1/-1}.fim{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.fim li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font:600 16px Montserrat,sans-serif}.fim li+li{border-top:1px solid #ffffff26;padding-top:6px}.fim li:first-child{font-size:19px}.fim b{white-space:nowrap}.kpi .fim span{display:inline;font-size:inherit;opacity:1}.kpi.full strong{white-space:normal}
 .mbar{display:none}
 @media(max-width:860px){.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;justify-content:space-between;gap:12px;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));background:var(--gd);color:#fff;box-shadow:0 -8px 24px -12px #0006}.mbar span{font-size:13px;opacity:.9}.mbar strong{font:800 26px Montserrat,sans-serif;white-space:nowrap}.mbar a{color:#fff;font-weight:600;font-size:14px;padding:10px 0}body{padding-bottom:76px}}
 .copy{margin-top:16px;width:100%;height:44px;border-radius:10px;border:1.5px solid #ffffff80;background:none;color:#fff;font-weight:600;cursor:pointer}
@@ -248,8 +248,8 @@ function calc(){
   const pv=num(st.pv),cd=num(st.cd);const k=[];
   if(pv>0)k.push(['Produtos no preço do ciclo',n1.format(tot/pv*100)+' %'],['Fica por ciclo',eur.format(pv-tot)]);
   if(cd>0)k.push(['Produtos por mês (30 dias)',eur.format(tot*cd*30)],['Ciclos por mês',n0.format(cd*30)]);
-  if(cd>0&&rows.length){const first=rows.reduce((a,r)=>r.lav>0&&(!a||r.lav<a.lav)?r:a,null);if(first)k.push(['Primeira garrafa a acabar',`${esc(first.p.nome)} · ${n0.format(first.lav/cd)} dias`,1])}
-  $('kpis').innerHTML=k.map(([a,b,f])=>`<div class="kpi${f?' full':''}"><span>${a}</span><strong>${b}</strong></div>`).join('');
+  if(cd>0){const fim=rows.filter(r=>r.lav>0).sort((a,b)=>a.lav-b.lav);if(fim.length)k.push(['Quando acaba cada garrafa',`<ol class="fim">${fim.map(r=>`<li><span>${esc(r.p.nome)}</span><b>${n0.format(r.lav/cd)} dias</b></li>`).join('')}</ol>`,2])}
+  $('kpis').innerHTML=k.map(([a,b,f])=>f===2?`<div class="kpi full"><span>${a}</span>${b}</div>`:`<div class="kpi${f?' full':''}"><span>${a}</span><strong>${b}</strong></div>`).join('');
   $('kpis').style.display=k.length?'':'none';
   return{tot,rows,kg};
 }
@@ -276,7 +276,7 @@ $('pv').addEventListener('input',e=>{st.pv=e.target.value;save();calc();});
 $('cd').addEventListener('input',e=>{st.cd=e.target.value;save();calc();});
 $('copy').addEventListener('click',async()=>{
   const {tot,rows,kg}=calc();
-  const txt=[`Simulação The Smart Wash · máquina de ${n1.format(kg)} kg`,...rows.map(r=>`- ${r.p.nome}: ${n0.format(r.ml)} ${r.p.ud}, ${eur.format(r.c)} por ciclo, ${n0.format(r.lav)} lavagens por garrafa`),`Total em produtos por lavagem: ${eur.format(tot)}`].join('\n');
+  const txt=[`Simulação The Smart Wash · máquina de ${n1.format(kg)} kg`,...rows.map(r=>`- ${r.p.nome}: ${n0.format(r.ml)} ${r.p.ud}, ${eur.format(r.c)} por ciclo, ${n0.format(r.lav)} lavagens por garrafa`),`Total em produtos por lavagem: ${eur.format(tot)}`,...(num(st.cd)>0?[`Com ${n0.format(num(st.cd))} ciclos por dia, as garrafas acabam em:`,...rows.filter(r=>r.lav>0).sort((a,b)=>a.lav-b.lav).map(r=>`- ${r.p.nome}: ${n0.format(r.lav/num(st.cd))} dias`)]:[])].join('\n');
   const b=$('copy');try{await navigator.clipboard.writeText(txt);b.textContent='Copiado'}catch(err){b.textContent='Não foi possível copiar'}
   setTimeout(()=>b.textContent='Copiar resumo',1800);
 });
