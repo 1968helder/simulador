@@ -134,7 +134,7 @@ form.add .w{grid-column:1/-1}
 .rows b{font-weight:600}
 .rows .bar{grid-column:1/-1;height:8px;border-radius:8px;background:#ffffff30;overflow:hidden}
 .rows .bar i{display:block;height:100%;background:var(--y);border-radius:8px;transition:width .3s}
-.rows .w{grid-column:1/-1;opacity:.8;font-size:13px}.rows .bomba{opacity:1;font-weight:600}.rows .alerta{color:#ffe08a}
+.rows .w{grid-column:1/-1;opacity:.8;font-size:13px}.tb{margin-top:16px;background:#00000026;border-radius:12px;padding:12px 14px}.tb>span{font-size:12px;opacity:.85}.tb ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.tb li{display:flex;justify-content:space-between;gap:10px;font:600 16px Montserrat,sans-serif}.tb li b{font-size:20px;white-space:nowrap}.tb .alerta{color:#ffe08a}.tb small{display:block;margin-top:6px;color:#ffe08a;font-size:12px}.rows .bomba{opacity:1;font-weight:600}.rows .alerta{color:#ffe08a}
 .empty{opacity:.85;font-size:15px;padding:12px 0 0;border-top:1px solid #ffffff40;margin:0}
 .extra{margin-top:18px;padding-top:16px;border-top:1px solid #ffffff40;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .extra label{display:grid;gap:4px;font-size:13px;opacity:.9}
@@ -155,6 +155,7 @@ form.add .w{grid-column:1/-1}
   <div class="big num" id="rTot">0,00 €</div>
   <p class="per" id="rPer"></p>
   <div id="rRows"></div>
+  <div id="rBombas"></div>
   <div class="extra">
     <label>Preço do ciclo ao cliente (€)<input id="pv" type="number" inputmode="decimal" step="any" min="0" placeholder="ex.: 6,00"></label>
     <label>Ciclos por dia (máquina)<input id="cd" type="number" inputmode="decimal" step="any" min="0" placeholder="ex.: 8"></label>
@@ -201,7 +202,7 @@ const KEY='tsw-simulador-v4';
 /* consumo de um ciclo, na unidade da garrafa (L ou kg) */
 const uso=(p,kg)=>{const q=p.dose*kg/1000;if((p.ud==='ml')===(p.uq==='L'))return q;return p.ud==='g'?q/(p.dens||1):q*(p.dens||1)};
 const mix=p=>(p.ud==='ml')!==(p.uq==='L');
-const tempo=s=>{s=Math.round(s);const m=Math.floor(s/60),r=s%60;return m?`${m} min ${String(r).padStart(2,'0')} s`:`${r} s`};
+const tempo=s=>{s=Math.round(s);const m=Math.floor(s/60),r=s%60;return m?`${s} s (${m} min ${String(r).padStart(2,'0')} s)`:`${s} s`};
 const eur=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 const n1=new Intl.NumberFormat('pt-PT',{maximumFractionDigits:1});
 const n0=new Intl.NumberFormat('pt-PT',{maximumFractionDigits:0});
@@ -248,7 +249,9 @@ function calc(){
   $('rTot').textContent=eur.format(tot);$('mTot').textContent=eur.format(tot);$('mLab').textContent=`Custo por lavagem · ${n1.format(kg)} kg`;
   $('rPer').textContent=kg>0?`${eur.format(tot/kg)} por kg de roupa`:'';
   const mx=Math.max(...rows.map(r=>r.c),0.0001);
-  $('rRows').innerHTML=rows.length?`<ul class="rows">${rows.map(r=>`<li><b>${esc(r.p.nome)}</b><span class="num">${eur.format(r.c)}</span><span class="bar"><i style="width:${(r.c/mx*100).toFixed(1)}%"></i></span><span class="w">${n0.format(r.ml)} ${r.p.ud} por ciclo · ${r.lav>0?n0.format(r.lav)+' lavagens por garrafa':'sem dose'}</span>${r.seg>0?`<span class="w bomba${r.seg>240?' alerta':''}">Bomba: ${tempo(r.seg)}${r.p.ud==='g'?` (${n0.format(r.vol)} ml)`:''}${r.seg>240?' · acima de 4 min, o limite do motor':''}</span>`:''}</li>`).join('')}</ul>`:'<p class="empty">Ligue pelo menos um produto para ver o custo.</p>';
+  const bombas=rows.filter(r=>r.seg>0);
+  $('rBombas').innerHTML=bombas.length?`<div class="tb"><span>Tempo das bombas por ciclo · ${n1.format(kg)} kg</span><ol>${bombas.map(r=>`<li${r.seg>240?' class="alerta"':''}><span>${esc(r.p.nome)}</span><b>${Math.round(r.seg)} s</b></li>`).join('')}</ol>${bombas.some(r=>r.seg>240)?'<small>Acima de 240 s (4 min), o limite do motor.</small>':''}</div>`:'';
+  $('rRows').innerHTML=rows.length?`<ul class="rows">${rows.map(r=>`<li><b>${esc(r.p.nome)}</b><span class="num">${eur.format(r.c)}</span><span class="bar"><i style="width:${(r.c/mx*100).toFixed(1)}%"></i></span><span class="w">${n0.format(r.ml)} ${r.p.ud} por ciclo · ${r.lav>0?n0.format(r.lav)+' lavagens por garrafa':'sem dose'}</span>${r.seg>0?`<span class="w bomba${r.seg>240?' alerta':''}">Tempo da bomba: ${tempo(r.seg)}${r.p.ud==='g'?` (${n0.format(r.vol)} ml)`:''}${r.seg>240?' · acima de 4 min, o limite do motor':''}</span>`:''}</li>`).join('')}</ul>`:'<p class="empty">Ligue pelo menos um produto para ver o custo.</p>';
   const pv=num(st.pv),cd=num(st.cd);const k=[];
   if(pv>0)k.push(['Produtos no preço do ciclo',n1.format(tot/pv*100)+' %'],['Fica por ciclo',eur.format(pv-tot)]);
   if(cd>0)k.push(['Produtos por mês (30 dias)',eur.format(tot*cd*30)],['Ciclos por mês',n0.format(cd*30)]);
